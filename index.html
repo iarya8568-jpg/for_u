@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abhishek Action Game</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            touch-action: none;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            overflow: hidden;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            padding: 20px;
+            border-radius: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            text-align: center;
+            width: 90%;
+            max-width: 380px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+        }
+
+        #game-area {
+            width: 100%;
+            height: 350px;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            position: relative;
+            margin-top: 15px;
+            overflow: hidden;
+            border: 2px solid #00d2ff;
+        }
+
+        #basket {
+            width: 60px;
+            height: 60px;
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            z-index: 10;
+        }
+
+        .falling-item {
+            position: absolute;
+            font-size: 30px;
+            top: -50px;
+            z-index: 5;
+        }
+
+        .btn {
+            background: #00d2ff;
+            color: #1e3c72;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 50px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 15px;
+            font-size: 16px;
+        }
+
+        #score-board {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+        <h2>ACTION GAME</h2>
+        <p id="score-board">Score: 0 | Lives: 5</p>
+
+        <div id="game-area">
+            <div id="basket">🛒</div>
+        </div>
+
+        <button class="btn" id="start-btn" onclick="startGame()">Start Game</button>
+        <p id="msg" style="margin-top:10px; font-weight: 400; min-height: 40px;"></p>
+    </div>
+
+    <script>
+        let score = 0;
+        let lives = 5;
+        let gameActive = false;
+        let spawnTimer;
+
+        const basket = document.getElementById('basket');
+        const gameArea = document.getElementById('game-area');
+        const scoreBoard = document.getElementById('score-board');
+        const msgElement = document.getElementById('msg');
+
+        const moveBasket = (e) => {
+            if (!gameActive) return;
+            let rect = gameArea.getBoundingClientRect();
+            let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            let x = clientX - rect.left - (basket.offsetWidth / 2);
+
+            if (x >= 0 && x <= rect.width - basket.offsetWidth) {
+                basket.style.left = x + 'px';
+                basket.style.transform = "translateX(0)";
+            }
+        };
+
+        gameArea.addEventListener('mousemove', moveBasket);
+        gameArea.addEventListener('touchmove', moveBasket);
+
+        function startGame() {
+            score = 0;
+            lives = 5;
+            gameActive = true;
+            msgElement.style.color = "white";
+            document.getElementById('start-btn').style.display = 'none';
+            msgElement.innerHTML = "Catch Coins 💰, Avoid Bombs 💣!";
+            updateScore();
+            spawnItems();
+        }
+
+        function updateScore() {
+            scoreBoard.innerHTML = `Score: ${score} | Lives: ${lives}`;
+
+            if (lives === 1 && gameActive) {
+                msgElement.innerHTML = "Keep it up! ⚡";
+                msgElement.style.color = "#ffcc00";
+            }
+        }
+
+        function spawnItems() {
+            if (!gameActive) return;
+
+            const item = document.createElement('div');
+            item.classList.add('falling-item');
+
+            let isBomb = Math.random() > 0.75;
+            item.innerHTML = isBomb ? "💣" : "💰";
+
+            item.style.left = Math.random() * (gameArea.offsetWidth - 40) + 'px';
+            gameArea.appendChild(item);
+
+            let fallSpeed = 3 + (score / 100);
+
+            let fallInterval = setInterval(() => {
+                if (!gameActive) {
+                    clearInterval(fallInterval);
+                    item.remove();
+                    return;
+                }
+
+                let top = item.offsetTop;
+                item.style.top = (top + fallSpeed) + 'px';
+
+                let bRect = basket.getBoundingClientRect();
+                let iRect = item.getBoundingClientRect();
+
+                if (
+                    iRect.bottom >= bRect.top &&
+                    iRect.top <= bRect.bottom &&
+                    iRect.right >= bRect.left &&
+                    iRect.left <= bRect.right
+                ) {
+                    if (isBomb) {
+                        lives--;
+                        updateScore();
+                        if (lives <= 0) endGame();
+                    } else {
+                        score += 10;
+                        updateScore();
+                    }
+                    item.remove();
+                    clearInterval(fallInterval);
+                }
+
+                if (top > gameArea.offsetHeight) {
+                    item.remove();
+                    clearInterval(fallInterval);
+                }
+            }, 20);
+
+            spawnTimer = setTimeout(spawnItems, 900);
+        }
+
+        function endGame() {
+            gameActive = false;
+            clearTimeout(spawnTimer);
+
+            // Final message (Ab sirf Better luck next time dikhega)
+            msgElement.innerHTML = "Better luck next time! 🎮 <br> Final Score: " + score;
+            msgElement.style.color = "#00d2ff";
+
+            document.getElementById('start-btn').style.display = 'inline-block';
+            document.getElementById('start-btn').innerText = "Restart Game";
+        }
+    </script>
+
+</body>
+
+</html>
